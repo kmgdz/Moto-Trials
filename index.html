@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="x-ogp-key" content="e0b78b21-e933-45a4-8840-0030a939afdc" id="ogp-key-meta"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Moto Trials</title>
+<meta name="description" content="100 levels of brutal trials racing. Balance your bike, survive the terrain, don't run out of lives."/>
+<meta property="og:title" content="Moto Trials"/>
+<meta property="og:description" content="100 levels of brutal trials racing. Balance your bike, survive the terrain, don't run out of lives."/>
+<meta name="twitter:card" content="summary"/>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e1014;--surface:#161a20;--surface2:#1e2228;
+  --lime:#b8ff3c;--lime2:#8fd428;--white:#eef0f4;
+  --muted:#4a5060;--red:#ff3c3c;--orange:#ff8c3c;
+  --border:rgba(238,240,244,0.08);
+}
+html,body{width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;background:var(--bg);}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;}
+
+#hud{
+  width:380px;display:grid;grid-template-columns:auto 1fr auto;
+  align-items:center;padding:6px 10px;gap:10px;
+  border-bottom:1px solid var(--border);
+}
+.hud-l,.hud-r{display:flex;flex-direction:column;gap:2px;}
+.hud-r{align-items:flex-end;}
+.hl{font-size:9px;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);}
+.hv{font-family:'Teko',sans-serif;font-size:28px;font-weight:600;line-height:1;color:var(--white);}
+.hv.lime{color:var(--lime);}
+.lives{display:flex;gap:5px;align-items:center;margin-top:2px;}
+.life{width:13px;height:13px;border-radius:50%;background:var(--red);transition:all 0.2s;}
+.life.empty{background:var(--muted);opacity:0.25;}
+.lvl-badge{display:flex;flex-direction:column;align-items:center;gap:2px;}
+.lvl-num{font-family:'Teko',sans-serif;font-size:20px;font-weight:700;color:var(--lime);line-height:1;}
+.lvl-zone{font-size:8px;letter-spacing:0.14em;text-transform:uppercase;color:var(--muted);}
+.prog-wrap{width:72px;height:3px;background:var(--surface2);border-radius:2px;}
+.prog-fill{height:3px;background:var(--lime);border-radius:2px;transition:width 0.3s;}
+
+#cframe{
+  position:relative;
+  border-left:1px solid var(--border);border-right:1px solid var(--border);
+}
+#cframe::before,#cframe::after{
+  content:'';position:absolute;width:12px;height:12px;
+  border-color:var(--lime);border-style:solid;z-index:30;pointer-events:none;
+}
+#cframe::before{top:0;left:0;border-width:2px 0 0 2px;}
+#cframe::after{bottom:0;right:0;border-width:0 2px 2px 0;}
+
+canvas{display:block;}
+
+#ov{
+  position:absolute;inset:0;z-index:20;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  background:rgba(14,16,20,0.95);transition:opacity 0.25s;
+}
+#ov.hide{opacity:0;pointer-events:none;}
+
+.logo-top{font-family:'Teko',sans-serif;font-size:10px;font-weight:400;letter-spacing:0.5em;text-transform:uppercase;color:var(--muted);}
+.logo-main{font-family:'Teko',sans-serif;font-size:68px;font-weight:700;line-height:0.85;letter-spacing:2px;color:var(--white);text-align:center;}
+.logo-main span{color:var(--lime);}
+.logo-sub{font-size:9px;color:var(--muted);letter-spacing:0.22em;text-transform:uppercase;margin-top:4px;}
+
+#lvl-grid-wrap{
+  width:320px;max-height:180px;overflow-y:auto;
+  border:1px solid var(--border);border-radius:4px;padding:7px;
+  scrollbar-width:thin;scrollbar-color:var(--muted) transparent;
+}
+#lvl-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;}
+.lg-btn{
+  aspect-ratio:1;border-radius:3px;position:relative;
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--muted);font-family:'Teko',sans-serif;font-size:12px;font-weight:600;
+  cursor:pointer;transition:all 0.12s;display:flex;align-items:center;justify-content:center;
+}
+.lg-btn:hover{background:rgba(184,255,60,0.1);border-color:var(--lime);color:var(--lime);}
+.lg-btn.sel{background:rgba(184,255,60,0.15);border-color:var(--lime);color:var(--lime);}
+.lg-btn.locked{opacity:0.2;cursor:not-allowed;}
+.lg-btn.done{border-color:rgba(184,255,60,0.25);color:rgba(184,255,60,0.45);}
+
+.ov-result{font-family:'Teko',sans-serif;font-size:44px;font-weight:700;line-height:1;}
+.ov-result.win{color:var(--lime);}
+.ov-result.lose{color:var(--red);}
+.ov-msg{font-size:9px;letter-spacing:0.18em;color:var(--muted);text-transform:uppercase;}
+.ov-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:180px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:6px 10px;}
+.stat-card .hv{font-size:20px;}
+
+.sbtn{
+  font-family:'Teko',sans-serif;font-size:18px;font-weight:700;
+  letter-spacing:0.15em;padding:10px 38px;
+  background:var(--lime);color:var(--bg);border:none;
+  border-radius:3px;cursor:pointer;text-transform:uppercase;
+  box-shadow:0 0 18px rgba(184,255,60,0.22);transition:all 0.1s;
+}
+.sbtn:hover{background:#caff60;box-shadow:0 0 28px rgba(184,255,60,0.4);}
+.sbtn:active{transform:scale(0.97);}
+
+#ctrlbar{
+  width:380px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;
+  gap:4px;padding:5px 8px 0;border-top:1px solid var(--border);
+}
+.cbtn{
+  padding:10px 0;border-radius:3px;
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--muted);font-family:'Teko',sans-serif;font-size:14px;font-weight:600;
+  letter-spacing:0.05em;cursor:pointer;text-align:center;transition:all 0.1s;
+  -webkit-tap-highlight-color:transparent;text-transform:uppercase;
+}
+.cbtn:active,.cbtn.on{background:rgba(184,255,60,0.12);border-color:rgba(184,255,60,0.35);color:var(--lime);}
+
+#ann{
+  position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);
+  font-family:'Teko',sans-serif;font-size:48px;font-weight:700;letter-spacing:2px;
+  pointer-events:none;opacity:0;transition:opacity 0.25s;
+  text-align:center;line-height:1.05;white-space:nowrap;z-index:15;
+}
+#fflash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:14;transition:opacity 0.12s;}
+#meters{
+  position:absolute;bottom:8px;left:10px;right:10px;
+  display:flex;gap:8px;align-items:center;pointer-events:none;z-index:5;
+}
+.ml{font-size:8px;color:rgba(238,240,244,0.22);letter-spacing:0.14em;white-space:nowrap;}
+.mbar{flex:1;height:3px;background:rgba(255,255,255,0.05);border-radius:2px;overflow:hidden;}
+.mfill{height:100%;border-radius:2px;}
+</style>
+</head>
+<body>
+<div style="display:flex;flex-direction:column;align-items:center;">
+  <div id="hud">
+    <div class="hud-l">
+      <div class="hl">Lives</div>
+      <div class="lives" id="h-lives"></div>
+    </div>
+    <div class="lvl-badge">
+      <div class="lvl-num" id="h-lvl">01</div>
+      <div class="lvl-zone" id="h-zone">Dirt Road</div>
+      <div class="prog-wrap"><div class="prog-fill" id="h-prog" style="width:1%"></div></div>
+    </div>
+    <div class="hud-r">
+      <div class="hl">Time</div>
+      <div class="hv lime" id="h-time">0:00</div>
+    </div>
+  </div>
+
+  <div id="cframe">
+    <canvas id="c"></canvas>
+    <div id="ann"></div>
+    <div id="fflash"></div>
+    <div id="meters">
+      <div class="ml">SPD</div>
+      <div class="mbar"><div class="mfill" id="m-spd" style="width:0%;background:var(--lime)"></div></div>
+      <div class="ml">TILT</div>
+      <div class="mbar"><div class="mfill" id="m-tilt" style="width:0%;background:var(--orange)"></div></div>
+    </div>
+
+    <div id="ov">
+      <div class="logo-top">play.fun</div>
+      <div class="logo-main">MOTO<br><span>TRIALS</span></div>
+      <div class="logo-sub" id="ov-sub">100 levels · 3 lives · no mercy</div>
+      <div class="ov-result" id="ov-result" style="display:none"></div>
+      <div class="ov-msg" id="ov-msg" style="display:none"></div>
+      <div class="ov-stats" id="ov-stats" style="display:none">
+        <div class="stat-card"><div class="hl">Time</div><div class="hv lime" id="os-time">-</div></div>
+        <div class="stat-card"><div class="hl">Level</div><div class="hv" id="os-lvl">-</div></div>
+      </div>
+      <div id="lvl-grid-wrap"><div id="lvl-grid"></div></div>
+      <button class="sbtn" id="sbtn">START RIDING</button>
+    </div>
+  </div>
+
+  <div id="ctrlbar">
+    <button class="cbtn" id="b-lb">↺ LEAN</button>
+    <button class="cbtn" id="b-th">⚡ GAS</button>
+    <button class="cbtn" id="b-br">■ BRAKE</button>
+    <button class="cbtn" id="b-lf">LEAN ↻</button>
+  </div>
+</div>
+
+<script>
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+const W=Math.min(380,window.innerWidth);
+const H=Math.min(450,window.innerHeight-150);
+canvas.width=W;canvas.height=H;
+
+const GRAV=0.58,THR=0.36,BRK=0.58,LEAN_F=0.050;
+const FRICTION=0.982,ANGDAMP=0.82;  // less damping = harder to recover
+const WR=13,WB=50,RIDER_H=28;
+const FAULT_ANGLE=Math.PI*0.26;  // ~47deg — tighter crash window
+const ANGLE_CLAMP=Math.PI*0.42;  // must stay above FAULT_ANGLE
+const MAX_LIVES=3;
+const GY=300;
+
+// ── ZONES (10 levels each) ──────────────────────────
+const ZONES=[
+  {name:'Dirt Road',   sky:['#253545','#152535'],g:['#5a7040','#3a5028'],rock:'#6a8050',acc:'#b8ff3c'},
+  {name:'Rocky Trail', sky:['#352e28','#251e18'],g:['#7a6040','#5a4028'],rock:'#8a7050',acc:'#ffb83c'},
+  {name:'Canyon',      sky:['#3a2018','#281408'],g:['#8a5030','#6a3818'],rock:'#a06040',acc:'#ff8c3c'},
+  {name:'Desert',      sky:['#3a3018','#2a2010'],g:['#c0a040','#907028'],rock:'#b09050',acc:'#ffd83c'},
+  {name:'Highland',    sky:['#182030','#101520'],g:['#405868','#283848'],rock:'#506878',acc:'#3cdfff'},
+  {name:'Storm Pass',  sky:['#201828','#140e1c'],g:['#383060','#281e50'],rock:'#483870',acc:'#a03cff'},
+  {name:'Ice Ridge',   sky:['#182838','#101828'],g:['#708090','#506070'],rock:'#8090a0',acc:'#3cffef'},
+  {name:'Volcano',     sky:['#2a1008','#1a0802'],g:['#8a2010','#6a1808'],rock:'#a03020',acc:'#ff3c3c'},
+  {name:'Night City',  sky:['#080c14','#040810'],g:['#202830','#141c24'],rock:'#283040',acc:'#ff3cac'},
+  {name:'HELL PEAK',   sky:['#14080c','#0c0408'],g:['#3a0820','#280414'],rock:'#500820',acc:'#ff3c3c'},
+];
+
+// ── TERRAIN GENERATION ─────────────────────────────
+function genLevel(num){
+  // d=0 at lvl1, 1 at lvl100, sqrt curve so difficulty spikes fast from lvl2
+  const d = num===1 ? 0 : Math.pow((num-1)/99, 0.5);
+
+  const segs  = 10 + Math.floor(d*24);
+  const amp   = 35 + d*210;
+  const len   = 2800 + Math.floor(d*4200);
+  const step  = Math.floor(len/segs);
+
+  // Obstacle probabilities — non-zero from level 2
+  const pGap  = d>0.01 ? Math.min(0.35, 0.04+d*0.38) : 0;
+  const pCliff= Math.min(0.40, 0.04+d*0.42);
+  const pDrop = Math.min(0.35, 0.04+d*0.38);
+  const pBump = Math.min(0.38, 0.08+d*0.35);
+  const pRev  = d>0.05 ? Math.min(0.28, 0.03+d*0.30) : 0;
+  const pStep = d>0.10 ? Math.min(0.25, 0.02+d*0.28) : 0;
+
+  const pts=[[0,0],[55,0]];
+  let py=0;
+
+  for(let i=1;i<segs;i++){
+    const x = 55 + i*step;
+    const roll = Math.random();
+    let cumul = 0;
+
+    // GAP — terrain disappears into a pit
+    if(roll < (cumul+=pGap)){
+      const gW = 45+d*90, gD = 85+d*130;
+      const landY = py + (Math.random()>0.5 ? -35-d*60 : 25+d*50);
+      pts.push([x,py],[x+10,py+gD],[x+gW-10,py+gD],[x+gW,landY]);
+      py=landY;
+    }
+    // STEEP CLIFF — near vertical face
+    else if(roll < (cumul+=pCliff)){
+      const h = 55+d*145;
+      const sign = Math.random()>0.4 ? -1 : 1;
+      const newY = Math.max(-amp, Math.min(amp, py+sign*h));
+      pts.push([x-6, py],[x+6, newY]);
+      py=newY;
+    }
+    // DROP PIT — dips down then recovers
+    else if(roll < (cumul+=pDrop)){
+      const dD=65+d*120, rH=35+d*65;
+      pts.push([x,py],[x+22,py+dD],[x+step*0.55,py+dD-rH],[x+step*0.85,py]);
+    }
+    // SHARP BUMP / MOGUL — spike you must clear
+    else if(roll < (cumul+=pBump)){
+      const bH=28+d*80;
+      pts.push(
+        [x,          py],
+        [x+step*0.28, py-bH],
+        [x+step*0.45, py-bH*0.05],
+        [x+step*0.72, py+bH*0.55],
+        [x+step,      py+(Math.random()>0.5?12:-12)]
+      );
+      py=pts[pts.length-1][1]; i++; continue;
+    }
+    // REVERSE SLOPE TRAP — looks climbable, flips sharply
+    else if(roll < (cumul+=pRev)){
+      const up=22+d*55, back=45+d*100;
+      pts.push(
+        [x,            py],
+        [x+step*0.38,  py-up],
+        [x+step*0.43,  py-up-back],
+        [x+step*0.70,  py-up-back+32],
+        [x+step,       py+8]
+      );
+      py=pts[pts.length-1][1]; i++; continue;
+    }
+    // STEP WALL — near-vertical rise
+    else if(roll < (cumul+=pStep)){
+      const wH=38+d*85;
+      pts.push([x,py],[x+6,py-wH],[x+step*0.5,py-wH-10],[x+step,py-wH+18]);
+      py=pts[pts.length-1][1]; i++; continue;
+    }
+    // NORMAL ROLL
+    else{
+      const a=amp*(0.22+Math.random()*0.78);
+      const sign=Math.random()>0.5?1:-1;
+      py=Math.max(-amp,Math.min(amp*0.92,py+sign*a));
+      pts.push([x,py]);
+    }
+  }
+
+  pts.push([len-80,0],[len,0]);
+  const zi=Math.min(9,Math.floor((num-1)/10));
+  return{num,zone:ZONES[zi],pts,len};
+}
+
+const ALL=[];
+for(let i=1;i<=100;i++) ALL.push(genLevel(i));
+
+// ── TERRAIN LOOKUP ─────────────────────────────────
+let TER=null;
+
+function buildTerrain(lvl){
+  const raw=lvl.pts.map(([x,y])=>({x,y:GY+y}));
+  const segs=[];
+  for(let i=0;i<raw.length-1;i++)
+    segs.push({x1:raw[i].x,y1:raw[i].y,x2:raw[i+1].x,y2:raw[i+1].y});
+  return{pts:raw,segs,len:lvl.len};
+}
+
+function TY(tx){
+  if(!TER) return GY;
+  const s=TER.segs;
+  for(let i=0;i<s.length;i++){
+    if(tx>=s[i].x1&&tx<=s[i].x2){
+      const t=(tx-s[i].x1)/(s[i].x2-s[i].x1);
+      return s[i].y1+(s[i].y2-s[i].y1)*t;
+    }
+  }
+  return tx<s[0].x1?s[0].y1:s[s.length-1].y2;
+}
+function TA(tx){const y1=TY(tx-2),y2=TY(tx+2);return Math.atan2(y2-y1,4);}
+
+// ── GAME STATE ─────────────────────────────────────
+let gstate='idle';
+let curLvl=1,lvlObj;
+let bike=null,lives=MAX_LIVES;
+let tsec=0,tint=null;
+let camX=0;
+let parts=[],dust=[];
+let inp={_t:false,_b:false,_lb:false,_lf:false};
+let keys={};
+let raf;
+
+let unlocked=parseInt(localStorage.getItem('mt2_unlock')||'1');
+let done=JSON.parse(localStorage.getItem('mt2_done')||'[]');
+let selStart=1;
+
+// ── LIVES UI ───────────────────────────────────────
+function renderLives(){
+  const el=document.getElementById('h-lives');
+  el.innerHTML='';
+  for(let i=0;i<MAX_LIVES;i++){
+    const d=document.createElement('div');
+    d.className='life'+(i>=lives?' empty':'');
+    el.appendChild(d);
+  }
+}
+
+// ── LEVEL GRID ─────────────────────────────────────
+function buildGrid(){
+  const g=document.getElementById('lvl-grid');
+  g.innerHTML='';
+  for(let i=1;i<=100;i++){
+    const b=document.createElement('button');
+    b.className='lg-btn';
+    b.textContent=i;
+    if(i>unlocked) b.classList.add('locked');
+    if(done.includes(i)) b.classList.add('done');
+    if(i===selStart) b.classList.add('sel');
+    if(i<=unlocked) b.onclick=()=>{
+      selStart=i;
+      document.querySelectorAll('.lg-btn').forEach((x,j)=>x.classList.toggle('sel',j+1===i));
+    };
+    g.appendChild(b);
+  }
+  const sel=g.children[selStart-1];
+  if(sel) setTimeout(()=>sel.scrollIntoView({block:'nearest'}),50);
+}
+buildGrid();
+
+// ── BIKE ───────────────────────────────────────────
+function initBike(sx=60){
+  const sy=TY(sx);
+  bike={x:sx,y:sy-WR,vx:0,vy:0,angle:0,angV:0,
+    frontX:0,frontY:0,rearX:0,rearY:0,
+    alive:true,finished:false,wspin:0};
+}
+
+function updateBike(){
+  if(!bike||!bike.alive||bike.finished||gstate==='frozen') return;
+  const gas = inp._t||keys['ArrowRight']||keys['KeyD'];
+  const brk = inp._b||keys['ArrowLeft']||keys['KeyA'];
+  const lb  = inp._lb||keys['ArrowUp']||keys['KeyW'];
+  const lf  = inp._lf||keys['ArrowDown']||keys['KeyS'];
+
+  // ── THROTTLE / BRAKE ──────────────────────────────
+  if(gas){
+    bike.vx += Math.cos(bike.angle)*THR;
+    bike.wspin += 0.38;
+    spawnDust(bike.x - Math.cos(bike.angle)*WB*0.5);
+    // Throttle on rear wheel torques the frame BACK — wheelie risk
+    if(bike.onGround) bike.angV -= 0.022;
+  }
+  if(brk){
+    bike.vx *= 0.93;
+    bike.wspin *= 0.80;
+    // Braking pitches front DOWN — stoppie risk
+    if(bike.onGround) bike.angV += 0.018;
+  }
+
+  // ── PLAYER LEAN ───────────────────────────────────
+  if(lb) bike.angV -= LEAN_F;
+  if(lf) bike.angV += LEAN_F;
+
+  // ── GRAVITY ON ANGLE (pendulum effect) ────────────
+  // The rider+bike act like an inverted pendulum:
+  // any tilt creates a restoring torque — BUT only weakly,
+  // so high speed or terrain hits overcome it easily.
+  const gravTorque = -Math.sin(bike.angle) * 0.032;
+  bike.angV += gravTorque;
+
+  // ── SPEED DESTABILISES — core of the fix ──────────
+  // Going fast over terrain bumps creates angular impulse.
+  // This makes throttle-only impossible on rough terrain.
+  const terrSlope = TA(bike.x);
+  const slopeShock = terrSlope - bike.angle;          // mismatch bike↔terrain
+  const speedFactor = Math.abs(bike.vx) / 6;          // 0 at still, 1 at speed 6
+  if(bike.onGround && Math.abs(slopeShock) > 0.08){
+    // Terrain pushes the bike — proportional to speed × slope mismatch
+    bike.angV += slopeShock * speedFactor * 0.18;
+  }
+
+  // ── AIRBORNE: no self-righting, free spin ─────────
+  if(!bike.onGround){
+    // Only player lean works in air — no auto-correct
+    bike.angV *= 0.97;
+  }
+
+  // ── INTEGRATE ─────────────────────────────────────
+  bike.vy += GRAV;
+  bike.x  += bike.vx;
+  bike.y  += bike.vy;
+  bike.wspin *= 0.95;
+  bike.angV  *= ANGDAMP;
+  bike.angle += bike.angV;
+
+  // Hard clamp — but fault fires BEFORE this in loss check
+  bike.angle = Math.max(-ANGLE_CLAMP, Math.min(ANGLE_CLAMP, bike.angle));
+  bike.vx *= FRICTION;
+  if(bike.x < 25){ bike.x=25; bike.vx=0; }
+
+  // ── WHEEL POSITIONS ───────────────────────────────
+  const hw = WB/2;
+  bike.rearX  = bike.x - Math.cos(bike.angle)*hw;
+  bike.rearY  = bike.y - Math.sin(bike.angle)*hw + WR;
+  bike.frontX = bike.x + Math.cos(bike.angle)*hw;
+  bike.frontY = bike.y + Math.sin(bike.angle)*hw + WR;
+
+  // ── GROUND COLLISION ──────────────────────────────
+  bike.onGround = false;
+
+  const rGY = TY(bike.rearX);
+  if(bike.rearY >= rGY){
+    const pen = bike.rearY - rGY;
+    bike.y  -= pen * 0.55;
+    if(bike.vy > 0) bike.vy *= -0.12;
+    if(Math.abs(bike.vy) < 0.6) bike.vy = 0;
+    // Landing impact: hard landings kick the angle
+    const impact = Math.abs(bike.vy);
+    if(impact > 2.5) bike.angV += (Math.random()-0.5) * impact * 0.12;
+    // NO auto-align to terrain — player must lean
+    bike.onGround = true;
+  }
+
+  const fGY = TY(bike.frontX);
+  if(bike.frontY >= fGY){
+    const pen = bike.frontY - fGY;
+    bike.y  -= pen * 0.55;
+    if(bike.vy > 0) bike.vy *= -0.12;
+    if(Math.abs(bike.vy) < 0.6) bike.vy = 0;
+    const impact = Math.abs(bike.vy);
+    if(impact > 2.5) bike.angV += (Math.random()-0.5) * impact * 0.12;
+    bike.onGround = true;
+  }
+
+  // ── SPEED CAP ─────────────────────────────────────
+  // Max speed grows with level so later levels feel faster
+  const maxSpeed = 7 + (curLvl/100)*6;
+  if(bike.vx > maxSpeed) bike.vx = maxSpeed;
+
+  // ── LOSE CONDITIONS ───────────────────────────────
+  if(Math.abs(bike.angle) > FAULT_ANGLE){ doCrash(); return; }
+  if(bike.y > H + 80){ doCrash(); return; }   // fell off screen
+
+  // FINISH
+  if(bike.x >= TER.len - 80){ bike.finished=true; onComplete(); }
+}
+
+// ── CRASH / LOSE ───────────────────────────────────
+function doCrash(){
+  if(!bike||!bike.alive) return;
+  bike.alive=false;
+  spawnCrash(bike.x,bike.y);
+  lives--;
+  renderLives();
+
+  const ff=document.getElementById('fflash');
+  ff.style.background='rgba(255,60,60,0.35)';
+  ff.style.opacity='1';
+  setTimeout(()=>ff.style.opacity='0',300);
+
+  if(lives<=0){
+    // Hard game over — no more lives
+    gstate='frozen';
+    setTimeout(showGameOver,900);
+  } else {
+    // Lost a life — restart level from beginning
+    gstate='frozen'; // freeze input during respawn
+    showAnn(`LIFE LOST!\n${lives} LEFT`,'#ff3c3c');
+    setTimeout(()=>{
+      // Full level reset, same level, lives kept
+      parts=[];dust=[];camX=0;
+      initBike(60);
+      gstate='playing';
+    },1600);
+  }
+}
+
+function showGameOver(){
+  clearInterval(tint);gstate='dead';
+  const ov=document.getElementById('ov');
+  ov.querySelector('.logo-main').innerHTML='GAME<br><span style="color:#ff3c3c">OVER</span>';
+  document.getElementById('ov-sub').textContent=`wiped out on level ${curLvl} — ${lvlObj.zone.name}`;
+  document.getElementById('ov-result').style.display='block';
+  document.getElementById('ov-result').className='ov-result lose';
+  document.getElementById('ov-result').textContent='NO LIVES LEFT';
+  document.getElementById('ov-msg').style.display='block';
+  document.getElementById('ov-msg').textContent=`all 3 lives lost · level ${curLvl} of 100`;
+  document.getElementById('ov-stats').style.display='grid';
+  document.getElementById('os-time').textContent=fmtTime(tsec);
+  document.getElementById('os-lvl').textContent=`${curLvl}/100`;
+  document.getElementById('sbtn').textContent='TRY AGAIN';
+  ov.classList.remove('hide');
+  buildGrid();
+}
+
+// ── LEVEL COMPLETE ─────────────────────────────────
+function onComplete(){
+  clearInterval(tint);
+  if(!done.includes(curLvl)) done.push(curLvl);
+  if(curLvl>=unlocked) unlocked=Math.min(100,curLvl+1);
+  localStorage.setItem('mt2_unlock',unlocked);
+  localStorage.setItem('mt2_done',JSON.stringify(done));
+
+  if(curLvl>=100){showVictory();return;}
+  showAnn('CLEAR!','#b8ff3c');
+  setTimeout(()=>{curLvl++;loadLevel(curLvl);},1400);
+}
+
+function showVictory(){
+  gstate='dead';
+  const ov=document.getElementById('ov');
+  ov.querySelector('.logo-main').innerHTML='ALL<br><span>100!</span>';
+  document.getElementById('ov-sub').textContent='you are a legend.';
+  document.getElementById('ov-result').style.display='block';
+  document.getElementById('ov-result').className='ov-result win';
+  document.getElementById('ov-result').textContent='CHAMPION';
+  document.getElementById('ov-msg').style.display='block';
+  document.getElementById('ov-msg').textContent='all 100 levels cleared';
+  document.getElementById('ov-stats').style.display='grid';
+  document.getElementById('os-time').textContent=fmtTime(tsec);
+  document.getElementById('os-lvl').textContent='100/100';
+  document.getElementById('sbtn').textContent='RIDE AGAIN';
+  ov.classList.remove('hide');
+  buildGrid();
+}
+
+// ── LOAD LEVEL ─────────────────────────────────────
+function loadLevel(num){
+  curLvl=num;lvlObj=ALL[num-1];
+  TER=buildTerrain(lvlObj);
+  parts=[];dust=[];camX=0;
+  initBike();
+  document.getElementById('h-lvl').textContent=String(num).padStart(2,'0');
+  document.getElementById('h-zone').textContent=lvlObj.zone.name;
+  document.getElementById('h-prog').style.width=((num/100)*100)+'%';
+  clearInterval(tint);tsec=0;
+  document.getElementById('h-time').textContent='0:00';
+  tint=setInterval(()=>{if(gstate==='playing'){tsec++;document.getElementById('h-time').textContent=fmtTime(tsec);}},1000);
+  gstate='playing';
+  showAnn(`LVL ${num}`,lvlObj.zone.acc);
+}
+
+function startGame(){
+  lives=MAX_LIVES;renderLives();
+  const ov=document.getElementById('ov');
+  ov.querySelector('.logo-main').innerHTML='MOTO<br><span>TRIALS</span>';
+  document.getElementById('ov-result').style.display='none';
+  document.getElementById('ov-msg').style.display='none';
+  document.getElementById('ov-stats').style.display='none';
+  ov.classList.add('hide');
+  loadLevel(selStart);
+}
+document.getElementById('sbtn').addEventListener('click',startGame);
+
+// ── PARTICLES ──────────────────────────────────────
+function spawnDust(x){
+  if(Math.random()>0.3) return;
+  dust.push({x,y:TY(x),vx:(Math.random()-0.6)*1.4,vy:-Math.random()*1.1-0.3,
+    life:1,decay:0.07,size:2+Math.random()*3,col:lvlObj?lvlObj.zone.rock:'#6a8050'});
+}
+function spawnCrash(x,y){
+  const cols=['#b8ff3c','#ff3c3c','#ff8c3c','#eef0f4'];
+  for(let i=0;i<22;i++){
+    const a=Math.random()*Math.PI*2,s=2+Math.random()*7;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-3,
+      life:1,decay:0.028+Math.random()*0.04,
+      size:3+Math.random()*6,col:cols[Math.floor(Math.random()*4)]});
+  }
+}
+
+// ── ANNOUNCE ───────────────────────────────────────
+let annT;
+function showAnn(txt,col){
+  const el=document.getElementById('ann');
+  el.textContent=txt;el.style.color=col||'#b8ff3c';
+  el.style.textShadow=`0 0 18px ${col||'#b8ff3c'}88`;
+  el.style.opacity='1';
+  if(annT) clearTimeout(annT);
+  annT=setTimeout(()=>el.style.opacity='0',1300);
+}
+function fmtTime(s){return`${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`;}
+
+// ── DRAW ───────────────────────────────────────────
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  const cx=-camX;
+  drawBg();
+  ctx.save();ctx.translate(cx,0);
+  drawTerrain();drawFinish();
+  for(const p of dust){ctx.globalAlpha=p.life*0.4;ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();}
+  ctx.globalAlpha=1;
+  for(const p of parts){ctx.globalAlpha=p.life;ctx.fillStyle=p.col;ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);}
+  ctx.globalAlpha=1;
+  if(bike) drawBike();
+  ctx.restore();
+  updateMeters();
+}
+
+function drawBg(){
+  if(!lvlObj){ctx.fillStyle='#152535';ctx.fillRect(0,0,W,H);return;}
+  const z=lvlObj.zone;
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,z.sky[0]);g.addColorStop(1,z.sky[1]);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+  // parallax mountain layers
+  const sh=camX*0.14;
+  [0.22,0.32].forEach((alpha,li)=>{
+    ctx.fillStyle=`rgba(0,0,0,${alpha})`;
+    ctx.beginPath();ctx.moveTo(0,H);
+    for(let i=0;i<=14;i++){
+      const mx=i*(W/14);
+      const my=H*(li===0?0.38:0.5)+Math.sin(i*1.4+(li+1)*2+sh*0.01)*H*0.15+Math.cos(i*0.8)*H*0.08;
+      ctx.lineTo(mx,my);
+    }
+    ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+  });
+
+  if(z.name==='Night City'||z.name==='HELL PEAK'){
+    ctx.fillStyle='rgba(255,255,255,0.55)';
+    for(let i=0;i<28;i++){
+      ctx.beginPath();ctx.arc(((i*139+sh)%W),((i*71)%(H*0.42)),0.6+Math.random(),0,Math.PI*2);ctx.fill();
+    }
+  }
+}
+
+function drawTerrain(){
+  if(!TER) return;
+  const z=lvlObj.zone,pts=TER.pts;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x,H+20);ctx.lineTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y);
+  ctx.lineTo(pts[pts.length-1].x,H+20);ctx.closePath();
+  const tg=ctx.createLinearGradient(0,GY-90,0,H+20);
+  tg.addColorStop(0,z.g[0]);tg.addColorStop(1,z.g[1]);
+  ctx.fillStyle=tg;ctx.fill();
+
+  ctx.strokeStyle=z.rock;ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y);
+  ctx.stroke();
+
+  // surface detail
+  ctx.fillStyle='rgba(255,255,255,0.05)';
+  for(let i=0;i<pts.length-1;i+=2){
+    const mx=(pts[i].x+pts[i+1].x)/2+Math.sin(i)*10;
+    const my=(pts[i].y+pts[i+1].y)/2+7;
+    ctx.beginPath();ctx.arc(mx,my,3+Math.abs(Math.sin(i*3))*3,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(mx+18,my+3,2,0,Math.PI*2);ctx.fill();
+  }
+
+  // checkpoint markers
+  for(let gx=550;gx<TER.len-100;gx+=550){
+    const gy=TY(gx);
+    ctx.fillStyle=z.acc+'66';ctx.strokeStyle=z.acc;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(gx,gy-8,5,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+}
+
+function drawFinish(){
+  if(!TER) return;
+  const fx=TER.len-80,fy=TY(fx),acc=lvlObj.zone.acc;
+  ctx.strokeStyle='#eef0f4';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(fx,fy-66);ctx.stroke();
+  ctx.fillStyle=acc;ctx.beginPath();ctx.moveTo(fx,fy-66);ctx.lineTo(fx+36,fy-54);ctx.lineTo(fx,fy-42);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,0.45)';
+  for(let r=0;r<2;r++) for(let c=0;c<3;c++) if((r+c)%2===0) ctx.fillRect(fx+c*12,fy-66+r*12,12,12);
+  ctx.strokeStyle=acc+'55';ctx.lineWidth=2;ctx.beginPath();ctx.arc(fx,fy,16,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle=acc;ctx.font='bold 9px "IBM Plex Mono"';ctx.textAlign='center';ctx.fillText('FINISH',fx,fy-74);
+}
+
+function drawBike(){
+  const bx=bike.x,by=bike.y,ang=bike.angle,hw=WB/2;
+  const acc=lvlObj?lvlObj.zone.acc:'#b8ff3c';
+  ctx.save();ctx.translate(bx,by);ctx.rotate(ang);
+
+  // shadow
+  ctx.fillStyle='rgba(0,0,0,0.18)';
+  ctx.beginPath();ctx.ellipse(0,WR+5,WB*0.48,4,0,0,Math.PI*2);ctx.fill();
+
+  // wheels
+  ctx.save();ctx.translate(-hw,WR);drawWheel(WR,bike.wspin,acc);ctx.restore();
+  ctx.save();ctx.translate(hw,WR);drawWheel(WR,bike.wspin,acc);ctx.restore();
+
+  // swingarm
+  ctx.strokeStyle='#1e2228';ctx.lineWidth=5;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-hw+2,WR-5);ctx.lineTo(2,-3);ctx.stroke();
+
+  // frame
+  ctx.strokeStyle='#161a20';ctx.lineWidth=7;
+  ctx.beginPath();ctx.moveTo(-hw+4,WR-6);ctx.lineTo(2,-20);ctx.lineTo(hw-4,WR-6);ctx.stroke();
+
+  // seat post
+  ctx.strokeStyle='#1e2228';ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(-6,-34);ctx.stroke();
+
+  // engine
+  ctx.fillStyle='#232830';
+  ctx.beginPath();ctx.roundRect(-10,-12,20,15,3);ctx.fill();
+  ctx.strokeStyle='#333d4a';ctx.lineWidth=1;ctx.stroke();
+
+  // exhaust
+  ctx.strokeStyle='#445060';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(-10,0);ctx.quadraticCurveTo(-24,7,-22,17);ctx.stroke();
+
+  // tank — zone accent color
+  ctx.fillStyle=acc;ctx.beginPath();ctx.roundRect(-13,-28,26,12,4);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.22)';ctx.beginPath();ctx.roundRect(-10,-26,10,5,3);ctx.fill();
+
+  // fork
+  ctx.strokeStyle='#2a3040';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(hw-10,-4);ctx.lineTo(hw-2,WR-2);ctx.stroke();
+
+  // handlebar
+  ctx.strokeStyle='#161a20';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(hw-10,-5);ctx.lineTo(hw-2,-21);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(hw-14,-19);ctx.lineTo(hw+8,-19);ctx.stroke();
+
+  // rider
+  const rt=ang*0.35;
+  ctx.save();ctx.translate(-4,-30);ctx.rotate(rt);
+
+  ctx.fillStyle='#161a20';ctx.fillRect(-14,20,10,7);ctx.fillRect(2,20,10,7);
+  ctx.strokeStyle='#232830';ctx.lineWidth=6;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-10,20);ctx.lineTo(-4,8);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(6,20);ctx.lineTo(2,8);ctx.stroke();
+
+  ctx.fillStyle='#1a1e26';ctx.beginPath();ctx.roundRect(-9,-10,18,20,4);ctx.fill();
+  ctx.fillStyle=acc;ctx.fillRect(-3,-8,6,18);ctx.fillRect(-9,-1,18,3);
+
+  ctx.strokeStyle='#161a20';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(6,-4);ctx.lineTo(hw+4,-18-rt*8);ctx.stroke();
+
+  // helmet
+  ctx.fillStyle='#161a20';ctx.beginPath();ctx.arc(0,-20,12,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=acc+'cc';ctx.beginPath();ctx.arc(3,-20,7,-0.3,0.7);ctx.fill();
+  ctx.strokeStyle=acc;ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-20,12,Math.PI*0.7,Math.PI*1.3);ctx.stroke();
+
+  ctx.restore();ctx.restore();
+}
+
+function drawWheel(r,spin,acc){
+  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
+  ctx.fillStyle='#161a20';ctx.fill();
+  ctx.strokeStyle='#2a3040';ctx.lineWidth=3;ctx.stroke();
+  ctx.beginPath();ctx.arc(0,0,r*0.6,0,Math.PI*2);
+  ctx.strokeStyle=acc;ctx.lineWidth=2;ctx.stroke();
+  ctx.strokeStyle=acc+'88';ctx.lineWidth=1.5;
+  for(let i=0;i<6;i++){
+    const a=spin+(i/6)*Math.PI*2;
+    ctx.beginPath();ctx.moveTo(Math.cos(a)*3,Math.sin(a)*3);ctx.lineTo(Math.cos(a)*(r*0.58),Math.sin(a)*(r*0.58));ctx.stroke();
+  }
+  ctx.fillStyle=acc;ctx.beginPath();ctx.arc(0,0,3.5,0,Math.PI*2);ctx.fill();
+}
+
+function updateMeters(){
+  if(!bike) return;
+  const spd=Math.min(Math.abs(bike.vx)/10,1)*100;
+  const tilt=Math.min(Math.abs(bike.angle)/FAULT_ANGLE,1)*100;
+  document.getElementById('m-spd').style.width=spd+'%';
+  const tm=document.getElementById('m-tilt');
+  tm.style.width=tilt+'%';
+  tm.style.background=tilt>85?'#ff3c3c':tilt>60?'#ff8c3c':'#b8ff3c';
+  // Danger glow on frame border when near crash
+  const frame=document.getElementById('cframe');
+  if(tilt>80){
+    const intensity=Math.round((tilt-80)/20*6);
+    frame.style.borderColor=`rgba(255,60,60,${0.3+intensity*0.1})`;
+    frame.style.boxShadow=`inset 0 0 ${intensity*4}px rgba(255,60,60,0.3)`;
+  } else {
+    frame.style.borderColor='';
+    frame.style.boxShadow='';
+  }
+}
+
+// ── MAIN LOOP ──────────────────────────────────────
+function loop(){
+  if((gstate==='playing'||gstate==='frozen')&&bike){
+    updateBike();
+    if(gstate==='playing'){
+      const t=bike.x-W*0.33;
+      camX+=(t-camX)*0.1;
+      camX=Math.max(0,camX);
+    }
+    for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=0.28;p.life-=p.decay;}
+    parts=parts.filter(p=>p.life>0);
+    for(const p of dust){p.x+=p.vx;p.y+=p.vy;p.life-=p.decay;}
+    dust=dust.filter(p=>p.life>0);
+  }
+  draw();
+  raf=requestAnimationFrame(loop);
+}
+
+// ── INPUT ──────────────────────────────────────────
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();});
+document.addEventListener('keyup',e=>{keys[e.code]=false;});
+
+function bindBtn(id,prop){
+  const el=document.getElementById(id);
+  el.addEventListener('pointerdown',e=>{e.preventDefault();inp[prop]=true;el.classList.add('on');});
+  el.addEventListener('pointerup',()=>{inp[prop]=false;el.classList.remove('on');});
+  el.addEventListener('pointerleave',()=>{inp[prop]=false;el.classList.remove('on');});
+}
+bindBtn('b-th','_t');bindBtn('b-br','_b');bindBtn('b-lb','_lb');bindBtn('b-lf','_lf');
+
+// ── IDLE PREVIEW ───────────────────────────────────
+lvlObj=ALL[0];TER=buildTerrain(ALL[0]);initBike();renderLives();
+loop();
+</script>
+</body>
+</html>
